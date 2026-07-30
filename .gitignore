@@ -1,6 +1,13 @@
 .tmp/
+tmp/
 .bin/
 .stamp/
+/.corepack/
+/.codex-go-cache/
+/.codex-go-mod/
+/default
+/default-shm
+/default-wal
 
 .idea/
 .vscode/settings.json
@@ -24,7 +31,9 @@
 /temporal-*
 /tctl*
 /tdbg
+/tdbg.exe
 /fairsim
+/fairsim.exe
 
 # proto images
 /proto/image.bin

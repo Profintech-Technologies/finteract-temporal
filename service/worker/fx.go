@@ -37,6 +37,7 @@ import (
 	"go.temporal.io/server/service/worker/deletenamespace"
 	"go.temporal.io/server/service/worker/dlq"
 	"go.temporal.io/server/service/worker/dummy"
+	"go.temporal.io/server/service/worker/gdrive"
 	"go.temporal.io/server/service/worker/migration"
 	"go.temporal.io/server/service/worker/scheduler"
 	"go.temporal.io/server/service/worker/workerdeployment"
@@ -56,6 +57,7 @@ var Module = fx.Options(
 	wcicomponent.Module,
 	dlq.Module,
 	dummy.Module,
+	gdrive.Module,
 	fx.Provide(schedulerpb.NewSchedulerServiceLayeredClient),
 	fx.Provide(
 		func(c resource.HistoryClient) dlq.HistoryClient {
@@ -109,6 +111,7 @@ var Module = fx.Options(
 	fx.Provide(NewService),
 	fx.Provide(fx.Annotate(NewWorkerManager, fx.ParamTags(workercommon.WorkerComponentTag))),
 	fx.Provide(PerNamespaceWorkerManagerProvider),
+	fx.Provide(GDrivePerNamespaceWorkerManagerProvider),
 	fx.Invoke(ServiceLifetimeHooks),
 )
 
@@ -209,6 +212,21 @@ type perNamespaceWorkerManagerInitParams struct {
 	Components        []workercommon.PerNSWorkerComponent `group:"perNamespaceWorkerComponent"`
 }
 
+type GDrivePerNamespaceWorkerManager struct {
+	*PerNamespaceWorkerManager
+}
+
+type gDrivePerNamespaceWorkerManagerInitParams struct {
+	fx.In
+	Logger            log.Logger
+	SdkClientFactory  sdk.ClientFactory
+	NamespaceRegistry namespace.Registry
+	HostName          resource.HostName
+	Config            *Config
+	ClusterMetadata   cluster.Metadata
+	Components        []workercommon.PerNSWorkerComponent `group:"gdriveWorkerComponent"`
+}
+
 func PerNamespaceWorkerManagerProvider(params perNamespaceWorkerManagerInitParams) *PerNamespaceWorkerManager {
 	return NewPerNamespaceWorkerManager(
 		params.Logger,
@@ -220,6 +238,21 @@ func PerNamespaceWorkerManagerProvider(params perNamespaceWorkerManagerInitParam
 		params.Components,
 		primitives.PerNSWorkerTaskQueue,
 	)
+}
+
+func GDrivePerNamespaceWorkerManagerProvider(params gDrivePerNamespaceWorkerManagerInitParams) *GDrivePerNamespaceWorkerManager {
+	return &GDrivePerNamespaceWorkerManager{
+		PerNamespaceWorkerManager: NewPerNamespaceWorkerManager(
+			params.Logger,
+			params.SdkClientFactory,
+			params.NamespaceRegistry,
+			params.HostName,
+			params.Config,
+			params.ClusterMetadata,
+			params.Components,
+			gdrive.TaskQueueName,
+		),
+	}
 }
 
 func ServerProvider(rpcFactory common.RPCFactory, logger log.Logger) *grpc.Server {
