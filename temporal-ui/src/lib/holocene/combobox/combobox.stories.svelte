@@ -1,0 +1,329 @@
+<svelte:options runes />
+
+<script lang="ts" module>
+  import type { Meta } from '@storybook/svelte';
+  import { expect, userEvent, waitFor, within } from '@storybook/test';
+
+  import Combobox from '$lib/holocene/combobox/combobox.svelte';
+  import { iconNames } from '$lib/holocene/icon';
+
+  export const meta = {
+    title: 'Combobox',
+    component: Combobox,
+    args: {
+      label: 'Select a Language',
+      placeholder: 'Start Typing...',
+      noResultsText: 'No Results',
+      readonly: false,
+      required: false,
+      disabled: false,
+      valid: true,
+      error: '',
+      hintText: '',
+      leadingIcon: 'search',
+      labelHidden: false,
+    },
+    argTypes: {
+      label: { name: 'Label', control: 'text' },
+      value: { name: 'Value', control: 'text', table: { disable: true } },
+      placeholder: { name: 'Placeholder', control: 'text' },
+      readonly: { name: 'Read Only', control: 'boolean' },
+      required: { name: 'Required', control: 'boolean' },
+      disabled: { name: 'Disabled', control: 'boolean' },
+      error: { name: 'Error', control: 'text' },
+      hintText: { name: 'Hint Text', control: 'text' },
+      valid: { name: 'Valid', control: 'boolean' },
+      labelHidden: { name: 'Label Hidden', control: 'boolean' },
+      minSize: { name: 'Minimum Size', control: 'number' },
+      maxSize: { name: 'Maximum Size', control: 'number' },
+      leadingIcon: {
+        name: 'Icon',
+        control: 'select',
+        options: iconNames,
+      },
+      noResultsText: { name: 'No Results Text', control: 'text' },
+      optionValueKey: { control: 'text', table: { disable: true } },
+      optionLabelKey: { control: 'text', table: { disable: true } },
+
+      options: { table: { disable: true } },
+    },
+  } satisfies Meta<Combobox<unknown>>;
+</script>
+
+<script lang="ts">
+  import { action as logAction } from '@storybook/addon-actions';
+  import { Story, Template } from '@storybook/addon-svelte-csf';
+
+  import Button from '../button.svelte';
+
+  import AsyncTest from './async-test.svelte';
+</script>
+
+<Template let:args let:context>
+  <Combobox
+    id={context.id}
+    data-testid={context.id}
+    onchange={logAction('change')}
+    {...args}
+  />
+</Template>
+
+<Story
+  name="String Options"
+  args={{
+    options: ['English', 'English (UK)', 'German', 'French', 'Japanese'],
+  }}
+  play={async ({ canvasElement, id }) => {
+    const canvas = within(canvasElement);
+    const combobox = canvas.getByTestId(id);
+    await userEvent.type(combobox, 'English');
+  }}
+/>
+
+<Story
+  name="With Hint Text"
+  args={{
+    options: ['English', 'English (UK)', 'German', 'French', 'Japanese'],
+    hintText: 'Choose the language used for this workflow.',
+  }}
+  play={async ({ canvasElement, id }) => {
+    const canvas = within(canvasElement);
+    const combobox = canvas.getByTestId(id);
+
+    expect(combobox).toHaveAccessibleDescription(
+      'Choose the language used for this workflow.',
+    );
+  }}
+/>
+
+<Story
+  name="Error Overrides Hint Text"
+  args={{
+    options: ['English', 'English (UK)', 'German', 'French', 'Japanese'],
+    hintText: 'Choose the language used for this workflow.',
+    error: 'Select a language.',
+    valid: false,
+  }}
+  play={async ({ canvasElement, id }) => {
+    const canvas = within(canvasElement);
+    const combobox = canvas.getByTestId(id);
+
+    expect(combobox).toHaveAccessibleDescription('Select a language.');
+    expect(combobox).not.toHaveAccessibleDescription(
+      'Choose the language used for this workflow.',
+    );
+    expect(
+      canvas.queryByText('Choose the language used for this workflow.'),
+    ).not.toBeInTheDocument();
+  }}
+/>
+
+<Story
+  name="Custom Options"
+  args={{
+    options: [
+      { label: 'English', value: 'en-us' },
+      { label: 'English (UK)', value: 'en-uk' },
+      { label: 'German', value: 'de' },
+      { label: 'French', value: 'fr' },
+      { label: 'Japanese', value: 'jp' },
+    ],
+    optionLabelKey: 'label',
+    optionValueKey: 'value',
+  }}
+  play={async ({ canvasElement, id }) => {
+    const canvas = within(canvasElement);
+    const combobox = canvas.getByTestId(id);
+
+    await userEvent.type(combobox, 'Japanese');
+
+    // Wait for the listbox to appear since it may have a transition
+    const menu = await canvas.findByRole('listbox');
+
+    expect(menu).toBeInTheDocument();
+  }}
+/>
+
+<Story
+  name="No Results"
+  args={{
+    options: ['English', 'English (UK)', 'German', 'French', 'Japanese'],
+  }}
+  play={async ({ canvasElement, id }) => {
+    const canvas = within(canvasElement);
+    const combobox = canvas.getByTestId(id);
+
+    await userEvent.type(combobox, 'Jerseyan');
+
+    // Wait for the listbox to appear since it may have a transition
+    const menu = await canvas.findByRole('listbox');
+    const noResults = canvas.getByText('No Results');
+
+    expect(menu).toBeInTheDocument();
+    expect(noResults).toBeInTheDocument();
+  }}
+/>
+
+<Story
+  name="Multiselect"
+  args={{
+    options: [
+      'English',
+      'English (UK)',
+      'German',
+      'French',
+      'Japanese',
+      'Spanish',
+      'Portuguese',
+    ],
+    multiselect: true,
+    value: [],
+  }}
+  play={async ({ canvasElement, id }) => {
+    const canvas = within(canvasElement);
+    const combobox = canvas.getByTestId(id);
+    await userEvent.type(combobox, 'E');
+    // Wait for the listbox to appear since it may have a transition
+    const menu = await canvas.findByRole('listbox');
+    expect(menu).toBeInTheDocument();
+  }}
+/>
+
+<Story
+  name="Async Select"
+  play={async ({ canvasElement, id, step }) => {
+    const canvas = within(canvasElement);
+    const combobox = canvas.getByTestId(id);
+
+    await userEvent.type(combobox, 'one');
+
+    // Wait for the listbox to appear since it may have a transition
+    const menu = await canvas.findByRole('listbox');
+
+    expect(menu).toBeInTheDocument();
+
+    await step('Check async results', async () => {
+      expect(canvas.getByText('one')).toBeInTheDocument();
+      expect(canvas.getByText('Loading more results')).toBeInTheDocument();
+
+      await waitFor(
+        () => {
+          expect(canvas.getByText('asyncone')).toBeInTheDocument();
+        },
+        { timeout: 2001 },
+      );
+    });
+
+    await step('Get no results', async () => {
+      await userEvent.type(combobox, 'omgnoresults');
+      expect(canvas.getByText('Loading more results')).toBeInTheDocument();
+      waitFor(
+        () => {
+          expect(canvas.getByText('No Results')).toBeInTheDocument();
+        },
+        { timeout: 2001 },
+      );
+    });
+  }}
+  let:context
+>
+  <AsyncTest id={context.id}></AsyncTest>
+</Story>
+
+<Story
+  name="Allow Custom Value"
+  args={{
+    options: ['English', 'English (UK)', 'German', 'French', 'Japanese'],
+    allowCustomValue: true,
+  }}
+  play={async ({ canvasElement, id }) => {
+    const canvas = within(canvasElement);
+    const combobox = canvas.getByTestId(id);
+    await userEvent.type(combobox, 'Spanish');
+  }}
+/>
+
+<Story
+  name="Multiselect Allow Custom Value"
+  args={{
+    options: ['English', 'English (UK)', 'German', 'French', 'Japanese'],
+    multiselect: true,
+    value: [],
+    allowCustomValue: true,
+  }}
+  play={async ({ canvasElement, id }) => {
+    const canvas = within(canvasElement);
+    const combobox = canvas.getByTestId(id);
+    await userEvent.type(combobox, 'Spanish');
+  }}
+/>
+
+<Story
+  name="Ghost Variant"
+  args={{
+    variant: 'ghost',
+    options: ['English', 'English (UK)', 'German', 'French', 'Japanese'],
+  }}
+  play={async ({ canvasElement, id }) => {
+    const canvas = within(canvasElement);
+    const combobox = canvas.getByTestId(id);
+    await userEvent.type(combobox, 'English');
+  }}
+/>
+
+<Story
+  name="With Chevron"
+  args={{
+    showChevron: true,
+    options: ['English', 'English (UK)', 'German', 'French', 'Japanese'],
+  }}
+  play={async ({ canvasElement, id }) => {
+    const canvas = within(canvasElement);
+    const combobox = canvas.getByTestId(id);
+    await userEvent.click(combobox);
+  }}
+/>
+
+<Story
+  name="With Action"
+  let:args
+  let:context
+  play={async ({ canvasElement, id }) => {
+    const canvas = within(canvasElement);
+    const combobox = canvas.getByTestId(id);
+    await userEvent.type(combobox, 'E');
+  }}
+>
+  <div class="w-64">
+    <Combobox
+      id={context.id}
+      data-testid={context.id}
+      onchange={logAction('change')}
+      leadingIcon="search"
+      options={[
+        'English',
+        'English (UK)',
+        'German',
+        'French',
+        'Japanese',
+        'Spanish',
+        'Portuguese',
+        'Mandarin',
+        'Hindi',
+        'Russian',
+        'Italian',
+      ]}
+      {...args}
+    >
+      {#snippet action()}
+        <Button
+          on:click={() => {}}
+          variant="ghost"
+          size="xs"
+          leadingIcon="close"
+          aria-label="clear"
+        />
+      {/snippet}
+    </Combobox>
+  </div>
+</Story>
