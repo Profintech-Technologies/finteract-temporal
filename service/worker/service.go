@@ -66,6 +66,7 @@ type (
 
 		workerManager                    *workerManager
 		perNamespaceWorkerManager        *PerNamespaceWorkerManager
+		gdrivePerNamespaceWorkerManager  *GDrivePerNamespaceWorkerManager
 		scanner                          *scanner.Scanner
 		matchingClient                   matchingservice.MatchingServiceClient
 		namespaceReplicationTaskExecutor nsreplication.TaskExecutor
@@ -126,6 +127,7 @@ func NewService(
 	historyClient resource.HistoryClient,
 	workerManager *workerManager,
 	perNamespaceWorkerManager *PerNamespaceWorkerManager,
+	gdrivePerNamespaceWorkerManager *GDrivePerNamespaceWorkerManager,
 	visibilityManager manager.VisibilityManager,
 	matchingClient resource.MatchingClient,
 	namespaceReplicationTaskExecutor nsreplication.TaskExecutor,
@@ -160,6 +162,7 @@ func NewService(
 
 		workerManager:                    workerManager,
 		perNamespaceWorkerManager:        perNamespaceWorkerManager,
+		gdrivePerNamespaceWorkerManager:  gdrivePerNamespaceWorkerManager,
 		matchingClient:                   matchingClient,
 		namespaceReplicationTaskExecutor: namespaceReplicationTaskExecutor,
 
@@ -270,6 +273,10 @@ func (s *Service) Start() {
 		s.hostInfo,
 		s.workerServiceResolver,
 	)
+	s.gdrivePerNamespaceWorkerManager.Start(
+		s.hostInfo,
+		s.workerServiceResolver,
+	)
 
 	healthpb.RegisterHealthServer(s.server, s.healthServer)
 	s.healthServer.SetServingStatus(ServiceName, healthpb.HealthCheckResponse_SERVING)
@@ -295,6 +302,7 @@ func (s *Service) Stop() {
 	s.healthServer.SetServingStatus(ServiceName, healthpb.HealthCheckResponse_NOT_SERVING)
 
 	s.scanner.Stop()
+	s.gdrivePerNamespaceWorkerManager.Stop()
 	s.perNamespaceWorkerManager.Stop()
 	s.workerManager.Stop()
 	s.visibilityManager.Close()
